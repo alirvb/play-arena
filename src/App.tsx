@@ -1,30 +1,25 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ChessGame } from './games/chess/ChessGame'
-import { ChessSetup } from './games/chess/ChessSetup'
-import {
-  isValidRoomCode,
-  type OnlineChannelHandle,
-  type OnlineMatchSnapshot,
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import type {
+  OnlineChannelHandle,
+  OnlineMatchSnapshot,
 } from './games/chess/online'
-import { OnlineLobby } from './games/chess/OnlineLobby'
 import type { ChessConfig } from './games/chess/types'
 import { loadChessConfig, saveChessConfig } from './games/chess/utils'
+import {
+  loadPantomimeConfig,
+  savePantomimeConfig,
+} from './games/pantomime/storage'
+import type { PantomimeConfig } from './games/pantomime/types'
 import type { GameId } from './games/registry'
 import type {
   SnakesChannelHandle,
   SnakesOnlineSnapshot,
 } from './games/snakes/online'
 import { loadSnakesConfig, saveSnakesConfig } from './games/snakes/rules'
-import { SnakesGame } from './games/snakes/SnakesGame'
-import { SnakesOnlineLobby } from './games/snakes/SnakesOnlineLobby'
-import { SnakesSetup } from './games/snakes/SnakesSetup'
 import type { SnakesConfig } from './games/snakes/types'
 import type { UnoChannelHandle, UnoOnlineSnapshot } from './games/uno/online'
 import { loadUnoConfig, saveUnoConfig } from './games/uno/rules'
 import type { UnoConfig } from './games/uno/types'
-import { UnoGame } from './games/uno/UnoGame'
-import { UnoOnlineLobby } from './games/uno/UnoOnlineLobby'
-import { UnoSetup } from './games/uno/UnoSetup'
 import { Hub } from './pages/Hub'
 import { sound } from './utils/sound'
 import {
@@ -33,6 +28,51 @@ import {
   saveVisualTheme,
   type VisualTheme,
 } from './utils/theme'
+
+// Route-level code-splitting for all 4 games so the initial Hub bundle stays lean
+const ChessSetup = lazy(() =>
+  import('./games/chess/ChessSetup').then((m) => ({ default: m.ChessSetup })),
+)
+const OnlineLobby = lazy(() =>
+  import('./games/chess/OnlineLobby').then((m) => ({ default: m.OnlineLobby })),
+)
+const ChessGame = lazy(() =>
+  import('./games/chess/ChessGame').then((m) => ({ default: m.ChessGame })),
+)
+const SnakesSetup = lazy(() =>
+  import('./games/snakes/SnakesSetup').then((m) => ({
+    default: m.SnakesSetup,
+  })),
+)
+const SnakesOnlineLobby = lazy(() =>
+  import('./games/snakes/SnakesOnlineLobby').then((m) => ({
+    default: m.SnakesOnlineLobby,
+  })),
+)
+const SnakesGame = lazy(() =>
+  import('./games/snakes/SnakesGame').then((m) => ({ default: m.SnakesGame })),
+)
+const UnoSetup = lazy(() =>
+  import('./games/uno/UnoSetup').then((m) => ({ default: m.UnoSetup })),
+)
+const UnoOnlineLobby = lazy(() =>
+  import('./games/uno/UnoOnlineLobby').then((m) => ({
+    default: m.UnoOnlineLobby,
+  })),
+)
+const UnoGame = lazy(() =>
+  import('./games/uno/UnoGame').then((m) => ({ default: m.UnoGame })),
+)
+const PantomimeSetup = lazy(() =>
+  import('./games/pantomime/PantomimeSetup').then((m) => ({
+    default: m.PantomimeSetup,
+  })),
+)
+const PantomimeGame = lazy(() =>
+  import('./games/pantomime/PantomimeGame').then((m) => ({
+    default: m.PantomimeGame,
+  })),
+)
 
 type RouteView =
   | 'hub'
@@ -45,12 +85,18 @@ type RouteView =
   | 'uno-setup'
   | 'uno-lobby'
   | 'uno-game'
+  | 'pantomime-setup'
+  | 'pantomime-game'
+
+function isValidRoomCodeParam(value: string): boolean {
+  return /^\d{4}$/.test(value)
+}
 
 function getInitialInvite(): { game: GameId; room: string } | null {
   if (typeof window === 'undefined') return null
   const params = new URLSearchParams(window.location.search)
   const room = params.get('room')?.trim() ?? ''
-  if (!isValidRoomCode(room)) return null
+  if (!isValidRoomCodeParam(room)) return null
   const gameParam = params.get('game')?.trim().toLowerCase()
   const game: GameId =
     gameParam === 'snakes' || gameParam === 'snakes-and-ladders'
@@ -80,6 +126,28 @@ function clearInviteQueryParams(): void {
       `${url.pathname}${url.search}${url.hash}`,
     )
   }
+}
+
+function RouteFallback({ visualTheme }: { visualTheme: VisualTheme }) {
+  const isAnime = visualTheme === 'anime'
+  return (
+    <div className="arena-bg flex min-h-[100dvh] w-full flex-col items-center justify-center p-6">
+      <div
+        className={`manga-panel flex items-center gap-3 rounded-2xl border px-5 py-3.5 ${
+          isAnime
+            ? 'border-[#8B5CF6] bg-[#120D22] text-[#E9D5FF]'
+            : 'border-zinc-800 bg-[#121216] text-zinc-200'
+        }`}
+      >
+        <span
+          className={`h-4 w-4 animate-spin rounded-full border-2 border-t-transparent ${
+            isAnime ? 'border-[#F43F5E]' : 'border-emerald-400'
+          }`}
+        />
+        <span className="text-xs font-extrabold">در حال بارگذاری بازی...</span>
+      </div>
+    </div>
+  )
 }
 
 export default function App() {
@@ -121,6 +189,9 @@ export default function App() {
     }
     return saved
   })
+  const [pantomimeConfig, setPantomimeConfig] = useState<PantomimeConfig>(() =>
+    loadPantomimeConfig(),
+  )
 
   const [chessOnlineSession, setChessOnlineSession] = useState<{
     snapshot: OnlineMatchSnapshot
@@ -185,7 +256,8 @@ export default function App() {
     sound.playSelect()
     if (gameId === 'chess') setView('chess-setup')
     else if (gameId === 'snakes-and-ladders') setView('snakes-setup')
-    else setView('uno-setup')
+    else if (gameId === 'uno') setView('uno-setup')
+    else setView('pantomime-setup')
   }, [])
 
   const handleChessConfigChange = useCallback((next: ChessConfig) => {
@@ -201,6 +273,11 @@ export default function App() {
   const handleUnoConfigChange = useCallback((next: UnoConfig) => {
     setUnoConfig(next)
     saveUnoConfig(next)
+  }, [])
+
+  const handlePantomimeConfigChange = useCallback((next: PantomimeConfig) => {
+    setPantomimeConfig(next)
+    savePantomimeConfig(next)
   }, [])
 
   const handleStartChess = useCallback(() => {
@@ -241,6 +318,13 @@ export default function App() {
     setGameSessionKey((k) => k + 1)
     setView('uno-game')
   }, [unoConfig.opponent, cleanupAllOnlineSessions])
+
+  const handleStartPantomime = useCallback(() => {
+    cleanupAllOnlineSessions()
+    sound.playCard()
+    setGameSessionKey((k) => k + 1)
+    setView('pantomime-game')
+  }, [cleanupAllOnlineSessions])
 
   const handleChessOnlineReady = useCallback(
     (snapshot: OnlineMatchSnapshot, handle: OnlineChannelHandle) => {
@@ -316,6 +400,14 @@ export default function App() {
     setView('uno-setup')
   }, [cleanupAllOnlineSessions])
 
+  const handleLeaveToPantomimeSetup = useCallback(() => {
+    clearInviteQueryParams()
+    setInviteRoomCode(null)
+    cleanupAllOnlineSessions()
+    sound.playSelect()
+    setView('pantomime-setup')
+  }, [cleanupAllOnlineSessions])
+
   const handleQuickJoinRoom = useCallback(
     (roomCode: string, game: GameId) => {
       sound.playSelect()
@@ -347,152 +439,190 @@ export default function App() {
     [cleanupAllOnlineSessions],
   )
 
-  if (view === 'chess-setup') {
+  const renderView = () => {
+    if (view === 'chess-setup') {
+      return (
+        <ChessSetup
+          config={chessConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onChange={handleChessConfigChange}
+          onBack={handleLeaveToHub}
+          onStart={handleStartChess}
+        />
+      )
+    }
+
+    if (view === 'chess-online-lobby') {
+      return (
+        <OnlineLobby
+          config={chessConfig}
+          initialRoomCode={inviteRoomCode}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onConfigChange={handleChessConfigChange}
+          onBack={handleLeaveToChessSetup}
+          onMatchReady={handleChessOnlineReady}
+        />
+      )
+    }
+
+    if (view === 'chess-game') {
+      return (
+        <ChessGame
+          key={`chess-${gameSessionKey}`}
+          config={chessConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          onlineMatch={chessOnlineSession?.snapshot ?? null}
+          onlineChannel={chessOnlineSession?.handle ?? null}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onBackToHub={handleLeaveToHub}
+          onOpenSettings={handleLeaveToChessSetup}
+        />
+      )
+    }
+
+    if (view === 'snakes-setup') {
+      return (
+        <SnakesSetup
+          config={snakesConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onChange={handleSnakesConfigChange}
+          onBack={handleLeaveToHub}
+          onStart={handleStartSnakes}
+        />
+      )
+    }
+
+    if (view === 'snakes-lobby') {
+      return (
+        <SnakesOnlineLobby
+          config={snakesConfig}
+          initialRoomCode={inviteRoomCode}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onConfigChange={handleSnakesConfigChange}
+          onBack={handleLeaveToSnakesSetup}
+          onMatchReady={handleSnakesOnlineReady}
+        />
+      )
+    }
+
+    if (view === 'snakes-game') {
+      return (
+        <SnakesGame
+          key={`snakes-${gameSessionKey}`}
+          config={snakesConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          onlineMatch={snakesOnlineSession?.snapshot ?? null}
+          onlineChannel={snakesOnlineSession?.handle ?? null}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onBackToHub={handleLeaveToHub}
+          onOpenSettings={handleLeaveToSnakesSetup}
+        />
+      )
+    }
+
+    if (view === 'uno-setup') {
+      return (
+        <UnoSetup
+          config={unoConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onChange={handleUnoConfigChange}
+          onBack={handleLeaveToHub}
+          onStart={handleStartUno}
+        />
+      )
+    }
+
+    if (view === 'uno-lobby') {
+      return (
+        <UnoOnlineLobby
+          config={unoConfig}
+          initialRoomCode={inviteRoomCode}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onConfigChange={handleUnoConfigChange}
+          onBack={handleLeaveToUnoSetup}
+          onMatchReady={handleUnoOnlineReady}
+        />
+      )
+    }
+
+    if (view === 'uno-game') {
+      return (
+        <UnoGame
+          key={`uno-${gameSessionKey}`}
+          config={unoConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          onlineMatch={unoOnlineSession?.snapshot ?? null}
+          onlineChannel={unoOnlineSession?.handle ?? null}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onBackToHub={handleLeaveToHub}
+          onOpenSettings={handleLeaveToUnoSetup}
+        />
+      )
+    }
+
+    if (view === 'pantomime-setup') {
+      return (
+        <PantomimeSetup
+          config={pantomimeConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onChange={handlePantomimeConfigChange}
+          onBack={handleLeaveToHub}
+          onStart={handleStartPantomime}
+        />
+      )
+    }
+
+    if (view === 'pantomime-game') {
+      return (
+        <PantomimeGame
+          key={`pantomime-${gameSessionKey}`}
+          config={pantomimeConfig}
+          visualTheme={visualTheme}
+          onToggleVisualTheme={handleToggleVisualTheme}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onBackToHub={handleLeaveToHub}
+          onOpenSettings={handleLeaveToPantomimeSetup}
+        />
+      )
+    }
+
     return (
-      <ChessSetup
-        config={chessConfig}
+      <Hub
         visualTheme={visualTheme}
         onToggleVisualTheme={handleToggleVisualTheme}
         muted={muted}
         onToggleMute={handleToggleMute}
-        onChange={handleChessConfigChange}
-        onBack={handleLeaveToHub}
-        onStart={handleStartChess}
-      />
-    )
-  }
-
-  if (view === 'chess-online-lobby') {
-    return (
-      <OnlineLobby
-        config={chessConfig}
-        initialRoomCode={inviteRoomCode}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onConfigChange={handleChessConfigChange}
-        onBack={handleLeaveToChessSetup}
-        onMatchReady={handleChessOnlineReady}
-      />
-    )
-  }
-
-  if (view === 'chess-game') {
-    return (
-      <ChessGame
-        key={`chess-${gameSessionKey}`}
-        config={chessConfig}
-        visualTheme={visualTheme}
-        onToggleVisualTheme={handleToggleVisualTheme}
-        onlineMatch={chessOnlineSession?.snapshot ?? null}
-        onlineChannel={chessOnlineSession?.handle ?? null}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onBackToHub={handleLeaveToHub}
-        onOpenSettings={handleLeaveToChessSetup}
-      />
-    )
-  }
-
-  if (view === 'snakes-setup') {
-    return (
-      <SnakesSetup
-        config={snakesConfig}
-        visualTheme={visualTheme}
-        onToggleVisualTheme={handleToggleVisualTheme}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onChange={handleSnakesConfigChange}
-        onBack={handleLeaveToHub}
-        onStart={handleStartSnakes}
-      />
-    )
-  }
-
-  if (view === 'snakes-lobby') {
-    return (
-      <SnakesOnlineLobby
-        config={snakesConfig}
-        initialRoomCode={inviteRoomCode}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onConfigChange={handleSnakesConfigChange}
-        onBack={handleLeaveToSnakesSetup}
-        onMatchReady={handleSnakesOnlineReady}
-      />
-    )
-  }
-
-  if (view === 'snakes-game') {
-    return (
-      <SnakesGame
-        key={`snakes-${gameSessionKey}`}
-        config={snakesConfig}
-        visualTheme={visualTheme}
-        onToggleVisualTheme={handleToggleVisualTheme}
-        onlineMatch={snakesOnlineSession?.snapshot ?? null}
-        onlineChannel={snakesOnlineSession?.handle ?? null}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onBackToHub={handleLeaveToHub}
-        onOpenSettings={handleLeaveToSnakesSetup}
-      />
-    )
-  }
-
-  if (view === 'uno-setup') {
-    return (
-      <UnoSetup
-        config={unoConfig}
-        visualTheme={visualTheme}
-        onToggleVisualTheme={handleToggleVisualTheme}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onChange={handleUnoConfigChange}
-        onBack={handleLeaveToHub}
-        onStart={handleStartUno}
-      />
-    )
-  }
-
-  if (view === 'uno-lobby') {
-    return (
-      <UnoOnlineLobby
-        config={unoConfig}
-        initialRoomCode={inviteRoomCode}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onConfigChange={handleUnoConfigChange}
-        onBack={handleLeaveToUnoSetup}
-        onMatchReady={handleUnoOnlineReady}
-      />
-    )
-  }
-
-  if (view === 'uno-game') {
-    return (
-      <UnoGame
-        key={`uno-${gameSessionKey}`}
-        config={unoConfig}
-        visualTheme={visualTheme}
-        onToggleVisualTheme={handleToggleVisualTheme}
-        onlineMatch={unoOnlineSession?.snapshot ?? null}
-        onlineChannel={unoOnlineSession?.handle ?? null}
-        muted={muted}
-        onToggleMute={handleToggleMute}
-        onBackToHub={handleLeaveToHub}
-        onOpenSettings={handleLeaveToUnoSetup}
+        onSelectGame={handleSelectGame}
+        onQuickJoinRoom={handleQuickJoinRoom}
       />
     )
   }
 
   return (
-    <Hub
-      visualTheme={visualTheme}
-      onToggleVisualTheme={handleToggleVisualTheme}
-      muted={muted}
-      onToggleMute={handleToggleMute}
-      onSelectGame={handleSelectGame}
-      onQuickJoinRoom={handleQuickJoinRoom}
-    />
+    <Suspense fallback={<RouteFallback visualTheme={visualTheme} />}>
+      {renderView()}
+    </Suspense>
   )
 }

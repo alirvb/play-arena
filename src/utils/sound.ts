@@ -965,6 +965,156 @@ class SoundEngine {
   playUnoKo(): void {
     this.playSnakeBite(true)
   }
+
+  /** Crisp countdown start signal for Pantomime */
+  playTimerStart(): void {
+    triggerHaptic([16, 20, 26])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const freqs = this.theme === 'anime' ? [523.25, 659.25, 1046.5] : [440, 587.33, 880]
+    freqs.forEach((f, i) => {
+      const t = now + i * 0.055
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = this.theme === 'anime' ? 'sawtooth' : 'triangle'
+      osc.frequency.setValueAtTime(f, t)
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(this.theme === 'anime' ? 2800 : 2100, t)
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.linearRampToValueAtTime(i === freqs.length - 1 ? 0.14 : 0.095, t + 0.008)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18)
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.2)
+    })
+  }
+
+  /** Urgent heartbeat tick during final 10 seconds */
+  playTimerTick(secondsLeft: number): void {
+    triggerHaptic(secondsLeft <= 3 ? 22 : 10)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const urgent = secondsLeft <= 3
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = urgent ? 'square' : 'triangle'
+    const baseFreq = urgent ? 980 : 660 + (10 - Math.max(0, Math.min(10, secondsLeft))) * 24
+    osc.frequency.setValueAtTime(baseFreq, now)
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, now + 0.055)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(urgent ? 2400 : 1600, now)
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(urgent ? 0.14 : 0.09, now + 0.005)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.085)
+    osc.connect(lp)
+    lp.connect(g)
+    g.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.095)
+  }
+
+  /** Dramatic buzzer/horn when turn timer hits zero */
+  playTimeUp(): void {
+    triggerHaptic([60, 35, 60, 35, 90])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[220, 164.81].forEach((f, i) => {
+      const t = now + i * 0.16
+      const osc = ctx.createOscillator()
+      const osc2 = ctx.createOscillator()
+      const g = ctx.createGain()
+      const lp = ctx.createBiquadFilter()
+      osc.type = 'sawtooth'
+      osc2.type = 'square'
+      osc.frequency.setValueAtTime(f, t)
+      osc2.frequency.setValueAtTime(f * 0.992, t)
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(1150, t)
+      lp.frequency.exponentialRampToValueAtTime(420, t + 0.28)
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.linearRampToValueAtTime(0.16, t + 0.015)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.32)
+      osc.connect(lp)
+      osc2.connect(lp)
+      lp.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc2.start(t)
+      osc.stop(t + 0.34)
+      osc2.stop(t + 0.34)
+    })
+  }
+
+  /** Celebratory chord rising in pitch with Blitz combo streak */
+  playPantomimeSuccess(combo = 1): void {
+    triggerHaptic(combo >= 3 ? [18, 16, 28] : [16, 20])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const semitones = Math.min(Math.max(combo - 1, 0), 8)
+    const ratio = Math.pow(2, semitones / 12)
+    const chord = [523.25 * ratio, 659.25 * ratio, 783.99 * ratio]
+    chord.forEach((freq, i) => {
+      const t = now + i * 0.042
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = this.theme === 'anime' ? 'sawtooth' : 'triangle'
+      osc.frequency.setValueAtTime(freq, t)
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(this.theme === 'anime' ? 3200 : 2500, t)
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.linearRampToValueAtTime(0.11, t + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28)
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.3)
+    })
+  }
+
+  /** Sharp error buzzer when referee registers a foul */
+  playFoulBuzzer(): void {
+    triggerHaptic([45, 25, 55])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[155, 146].forEach((f) => {
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      const lp = ctx.createBiquadFilter()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(f, now)
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(980, now)
+      g.gain.setValueAtTime(0.001, now)
+      g.gain.linearRampToValueAtTime(0.15, now + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25)
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.27)
+    })
+  }
+
+  /** Party victory fanfare */
+  playPantomimeVictory(): void {
+    this.playCheckmate(true)
+  }
 }
 
 export function triggerHaptic(pattern: number | number[]): void {

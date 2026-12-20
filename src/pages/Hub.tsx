@@ -174,6 +174,99 @@ function UnoPreviewArt() {
   )
 }
 
+function PantomimePreviewArt() {
+  return (
+    <div className="relative flex h-[168px] items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-[#0C0B12] p-3">
+      <svg
+        viewBox="0 0 180 120"
+        className="h-full w-full max-w-[180px]"
+        aria-hidden="true"
+      >
+        {/* Spotlight cone */}
+        <polygon points="90,2 38,118 142,118" fill="rgba(139,92,246,0.12)" />
+        {/* Timer ring */}
+        <circle
+          cx="90"
+          cy="58"
+          r="34"
+          fill="#12101C"
+          stroke="#27272A"
+          strokeWidth="6"
+        />
+        <circle
+          cx="90"
+          cy="58"
+          r="34"
+          fill="none"
+          stroke="#8B5CF6"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray="213.6"
+          strokeDashoffset="58"
+          transform="rotate(-90 90 58)"
+        />
+        {/* Theater mask silhouette */}
+        <path
+          d="M72 48C72 42 78 39 90 39C102 39 108 42 108 48V59C108 71 100 79 90 79C80 79 72 71 72 59V48Z"
+          fill="#1E1B2E"
+          stroke="#E9D5FF"
+          strokeWidth="1.8"
+        />
+        <ellipse cx="83" cy="54" rx="3.2" ry="2.2" fill="#A78BFA" />
+        <ellipse cx="97" cy="54" rx="3.2" ry="2.2" fill="#A78BFA" />
+        <path
+          d="M82 65C85 70 95 70 98 65"
+          fill="none"
+          stroke="#F43F5E"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        {/* Floating point badges */}
+        <rect
+          x="18"
+          y="22"
+          width="30"
+          height="18"
+          rx="6"
+          fill="#18181B"
+          stroke="#10B981"
+          strokeWidth="1.4"
+        />
+        <text
+          x="33"
+          y="34.5"
+          textAnchor="middle"
+          fill="#6EE7B7"
+          fontSize="9"
+          fontWeight="800"
+        >
+          +6
+        </text>
+        <rect
+          x="132"
+          y="74"
+          width="32"
+          height="18"
+          rx="6"
+          fill="#18181B"
+          stroke="#F59E0B"
+          strokeWidth="1.4"
+        />
+        <text
+          x="148"
+          y="86.5"
+          textAnchor="middle"
+          fill="#FCD34D"
+          fontSize="9"
+          fontWeight="800"
+        >
+          01:30
+        </text>
+      </svg>
+    </div>
+  )
+}
+
 export function Hub({
   visualTheme,
   onToggleVisualTheme,
@@ -251,8 +344,8 @@ export function Hub({
           </span>
         </div>
 
-        {/* Game Cards Grid */}
-        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Game Cards Grid (clean 2x2 symmetry for 4 arena games) */}
+        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
           {GAMES_CATALOG.map((game) => {
             const isActive = game.status === 'active'
             return (
@@ -301,8 +394,10 @@ export function Hub({
                     <ChessPreviewArt />
                   ) : game.id === 'snakes-and-ladders' ? (
                     <SnakesPreviewArt />
-                  ) : (
+                  ) : game.id === 'uno' ? (
                     <UnoPreviewArt />
+                  ) : (
+                    <PantomimePreviewArt />
                   )}
 
                   <h3 className="mt-3.5 text-base font-extrabold text-zinc-100">

@@ -1,4 +1,4 @@
-export type GameId = 'chess' | 'snakes-and-ladders' | 'uno'
+export type GameId = 'chess' | 'snakes-and-ladders' | 'uno' | 'pantomime'
 
 export interface GameCatalogEntry {
   id: GameId
@@ -7,7 +7,7 @@ export interface GameCatalogEntry {
   status: 'active' | 'coming-soon'
   badge?: string
   tags: string[]
-  accent: 'emerald' | 'amber' | 'rose'
+  accent: 'emerald' | 'amber' | 'rose' | 'violet'
 }
 
 export const GAMES_CATALOG: readonly GameCatalogEntry[] = [
@@ -37,5 +37,14 @@ export const GAMES_CATALOG: readonly GameCatalogEntry[] = [
     badge: 'فعال',
     tags: ['آنلاین ۲ تا ۶ نفره • هوش مصنوعی • محلی', 'کلاسیک • بی‌رحم • پرش سرعتی'],
     accent: 'rose',
+  },
+  {
+    id: 'pantomime',
+    title: 'پانتومیم (ادابازی)',
+    subtitle: 'Pantomime Arena',
+    status: 'active',
+    badge: 'فعال',
+    tags: ['دورهمی ۲ تا ۴ تیم • تک‌گوشی', 'کلاسیک • چالشی • سرعتی'],
+    accent: 'violet',
   },
 ] as const

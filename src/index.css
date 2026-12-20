@@ -699,3 +699,32 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Pantomime Arena GPU micro-animations */
+@keyframes panto-flash-green {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes panto-flash-red {
+  0% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-panto-flash-green {
+  animation: panto-flash-green 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+.animate-panto-flash-red {
+  animation: panto-flash-red 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
