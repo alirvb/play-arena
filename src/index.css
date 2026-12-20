@@ -1,0 +1,575 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-obsidian: #09090b;
+  --color-carbon: #121216;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: #09090b;
+    color: #f4f4f5;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.arena-bg {
+  background-color: #09090b;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.08), transparent 48%),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.35), rgba(9, 9, 11, 0.95));
+}
+
+.arena-grid-pattern {
+  background-image:
+    linear-gradient(rgba(39, 39, 42, 0.24) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(39, 39, 42, 0.24) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.tabular-nums-fa {
+  font-variant-numeric: tabular-nums;
+}
+
+/* GPU-composited micro-animations (locked 60 FPS on mid-range mobile) */
+@keyframes board-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  36% {
+    transform: translate3d(4px, -2px, 0);
+  }
+  54% {
+    transform: translate3d(-3px, -1px, 0);
+  }
+  72% {
+    transform: translate3d(2px, 1px, 0);
+  }
+}
+
+@keyframes clash-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  14% {
+    transform: translate3d(-6px, 3px, 0);
+  }
+  28% {
+    transform: translate3d(6px, -3px, 0);
+  }
+  42% {
+    transform: translate3d(-4px, -2px, 0);
+  }
+  58% {
+    transform: translate3d(4px, 2px, 0);
+  }
+  76% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+}
+
+@keyframes piece-slide {
+  0% {
+    transform: translate3d(var(--slide-x, 0px), var(--slide-y, 0px), 0)
+      scale(1.07);
+  }
+  78% {
+    transform: translate3d(0, 0, 0) scale(1.015);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes piece-pop {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes clash-ring {
+  0% {
+    transform: scale(0.32);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes clash-slash {
+  0% {
+    opacity: 0;
+    transform: rotate(-38deg) scaleX(0.15);
+  }
+  28% {
+    opacity: 1;
+    transform: rotate(-38deg) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-38deg) scaleX(1.35);
+  }
+}
+
+@keyframes clash-spark {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(var(--spark-rot, 0deg)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--spark-x, 18px), var(--spark-y, -18px), 0)
+      rotate(var(--spark-rot, 0deg)) scale(0.2);
+  }
+}
+
+@keyframes check-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes modal-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes toast-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes emote-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.84);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  26% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.94);
+  }
+}
+
+@keyframes card-glow {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fog-drift {
+  0%,
+  100% {
+    opacity: 0.94;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+
+.animate-board-shake {
+  animation: board-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-clash-shake {
+  animation: clash-shake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-piece-slide {
+  animation: piece-slide 155ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.animate-piece-pop {
+  animation: piece-pop 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-clash-ring {
+  animation: clash-ring 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-clash-slash {
+  animation: clash-slash 290ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-clash-spark {
+  animation: clash-spark 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-check-pulse {
+  animation: check-pulse 1.15s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-modal-enter {
+  animation: modal-enter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-enter {
+  animation: toast-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-emote-pop {
+  animation: emote-pop 2600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-card-glow {
+  animation: card-glow 1.5s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.animate-fog-subtle {
+  animation: fog-drift 3.4s ease-in-out infinite;
+}
+
+/* Safe-area spacing helpers for notched mobile displays */
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Blockade hazard pattern — pure CSS repeating gradient, zero SVG overhead per frame */
+.blockade-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(245, 158, 11, 0.22) 0px,
+    rgba(245, 158, 11, 0.22) 6px,
+    rgba(24, 24, 27, 0.72) 6px,
+    rgba(24, 24, 27, 0.72) 12px
+  );
+}
+
+/* Subtle tactical fog hatch pattern (no backdrop-blur!) */
+.fog-tile {
+  background-color: rgba(9, 9, 11, 0.92);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(39, 39, 42, 0.14) 0px,
+    rgba(39, 39, 42, 0.14) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+}
+
+/* ============================================================
+   DARK SHONEN ANIME / MANGA THEME (data-theme="anime")
+   Zero backdrop-blur, pure GPU-friendly CSS & crisp cel shadows
+   ============================================================ */
+
+[data-theme='anime'],
+[data-theme='anime'] body,
+[data-theme='anime'] #root {
+  background-color: #07070c;
+  color: #fafafa;
+}
+
+[data-theme='anime'] .arena-bg {
+  background-color: #07070c;
+  background-image:
+    radial-gradient(circle at 88% 8%, rgba(139, 92, 246, 0.16), transparent 38%),
+    radial-gradient(circle at 12% 92%, rgba(244, 63, 94, 0.12), transparent 36%),
+    radial-gradient(rgba(139, 92, 246, 0.15) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    14px 14px;
+}
+
+[data-theme='anime'] .arena-grid-pattern {
+  background-image:
+    radial-gradient(rgba(250, 250, 250, 0.08) 1.1px, transparent 1.1px),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(139, 92, 246, 0.03) 0px,
+      rgba(139, 92, 246, 0.03) 2px,
+      transparent 2px,
+      transparent 22px
+    );
+  background-size:
+    10px 10px,
+    100% 100%;
+  opacity: 0.7;
+}
+
+/* Sharp manga comic-panel framing */
+[data-theme='anime'] .manga-panel {
+  background-color: #0e0c18;
+  border-width: 2px;
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: 3px 3px 0px rgba(139, 92, 246, 0.35);
+}
+
+[data-theme='anime'] .manga-panel-active {
+  background-color: #140d21;
+  border-width: 2px;
+  border-color: #f43f5e;
+  box-shadow: 3px 3px 0px rgba(244, 63, 94, 0.52);
+}
+
+[data-theme='anime'] .manga-card {
+  border-width: 2px;
+  border-color: rgba(250, 250, 250, 0.18);
+  box-shadow: 4px 4px 0px rgba(139, 92, 246, 0.36);
+}
+
+[data-theme='anime'] .manga-card:hover {
+  border-color: #f43f5e;
+  box-shadow: 4px 4px 0px rgba(244, 63, 94, 0.52);
+}
+
+[data-theme='anime'] .manga-btn {
+  border: 2px solid #fafafa;
+  background-color: #8b5cf6;
+  color: #fafafa;
+  box-shadow: 3px 3px 0px rgba(244, 63, 94, 0.72);
+}
+
+[data-theme='anime'] .manga-btn:hover:not(:disabled) {
+  background-color: #7c3aed;
+}
+
+[data-theme='anime'] .manga-badge {
+  transform: skewX(-6deg);
+}
+
+[data-theme='anime'] .manga-badge > * {
+  transform: skewX(6deg);
+}
+
+/* Cursed-energy / Shadow Domain Fog of War */
+[data-theme='anime'] .fog-tile {
+  background-color: rgba(7, 5, 16, 0.94);
+  background-image:
+    radial-gradient(rgba(139, 92, 246, 0.24) 1px, transparent 1px),
+    repeating-linear-gradient(
+      135deg,
+      rgba(139, 92, 246, 0.12) 0px,
+      rgba(139, 92, 246, 0.12) 2px,
+      rgba(244, 63, 94, 0.05) 2px,
+      transparent 9px
+    );
+  background-size:
+    10px 10px,
+    100% 100%;
+}
+
+/* Bold manga cel-shaded Staunton piece contours (zero cartoon faces) */
+[data-theme='anime'] .chess-piece-svg path,
+[data-theme='anime'] .chess-piece-svg circle {
+  stroke-width: 1.95;
+  paint-order: stroke fill;
+}
+
+[data-theme='anime'] .chess-piece-svg[data-color='w'] path,
+[data-theme='anime'] .chess-piece-svg[data-color='w'] circle {
+  stroke: #07070c;
+}
+
+[data-theme='anime'] .chess-piece-svg[data-color='b'] path,
+[data-theme='anime'] .chess-piece-svg[data-color='b'] circle {
+  stroke: #e9d5ff;
+}
+
+[data-theme='anime'] .anime-selected-piece {
+  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.95));
+}
+
+[data-theme='anime'] .anime-check-piece {
+  filter: drop-shadow(0 0 7px rgba(244, 63, 94, 0.95));
+}
+
+/* Manga board frame */
+[data-theme='anime'] .anime-board-frame {
+  border-width: 2px;
+  border-color: #8b5cf6;
+  box-shadow:
+    0 0 0 1px rgba(250, 250, 250, 0.18),
+    5px 5px 0px rgba(244, 63, 94, 0.42);
+}
+
+/* Anime Katana Slash & Black Flash VFX */
+@keyframes katana-slash {
+  0% {
+    opacity: 0;
+    transform: rotate(-36deg) scaleX(0.08) scaleY(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: rotate(-36deg) scaleX(1.3) scaleY(1.35);
+  }
+  65% {
+    opacity: 0.92;
+    transform: rotate(-36deg) scaleX(1.55) scaleY(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-36deg) scaleX(1.7) scaleY(0.2);
+  }
+}
+
+@keyframes black-flash-bolt {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(var(--spark-rot, 0deg)) scale(0.7, 1);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--spark-x, 20px) * 0.72),
+        calc(var(--spark-y, -20px) * 0.72),
+        0
+      )
+      rotate(var(--spark-rot, 0deg)) scale(1.35, 1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--spark-x, 20px), var(--spark-y, -20px), 0)
+      rotate(var(--spark-rot, 0deg)) scale(0.18, 0.5);
+  }
+}
+
+@keyframes impact-frame-flash {
+  0% {
+    opacity: 0.88;
+  }
+  45% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes manga-cutin-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(110%, 0, 0) skewX(-8deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0%, 0, 0) skewX(-8deg);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(-2%, 0, 0) skewX(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-110%, 0, 0) skewX(-8deg);
+  }
+}
+
+.animate-katana-slash {
+  animation: katana-slash 340ms cubic-bezier(0.12, 0.9, 0.24, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-black-flash-bolt {
+  animation: black-flash-bolt 380ms cubic-bezier(0.12, 0.9, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-impact-frame {
+  animation: impact-frame-flash 65ms steps(2, end) forwards;
+  will-change: opacity;
+}
+
+.animate-manga-cutin {
+  animation: manga-cutin-enter 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.manga-speed-lines {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(250, 250, 250, 0.16) 0px,
+      rgba(250, 250, 250, 0.16) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(250, 250, 250, 0.1) 0px,
+      rgba(250, 250, 250, 0.1) 1.5px,
+      transparent 1.5px,
+      transparent 9px
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-impact-frame {
+    animation: none;
+    opacity: 0;
+  }
+  .animate-manga-cutin {
+    animation: none;
+    opacity: 0;
+  }
+}
