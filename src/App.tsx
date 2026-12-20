@@ -19,6 +19,12 @@ import { SnakesGame } from './games/snakes/SnakesGame'
 import { SnakesOnlineLobby } from './games/snakes/SnakesOnlineLobby'
 import { SnakesSetup } from './games/snakes/SnakesSetup'
 import type { SnakesConfig } from './games/snakes/types'
+import type { UnoChannelHandle, UnoOnlineSnapshot } from './games/uno/online'
+import { loadUnoConfig, saveUnoConfig } from './games/uno/rules'
+import type { UnoConfig } from './games/uno/types'
+import { UnoGame } from './games/uno/UnoGame'
+import { UnoOnlineLobby } from './games/uno/UnoOnlineLobby'
+import { UnoSetup } from './games/uno/UnoSetup'
 import { Hub } from './pages/Hub'
 import { sound } from './utils/sound'
 import {
@@ -36,6 +42,9 @@ type RouteView =
   | 'snakes-setup'
   | 'snakes-lobby'
   | 'snakes-game'
+  | 'uno-setup'
+  | 'uno-lobby'
+  | 'uno-game'
 
 function getInitialInvite(): { game: GameId; room: string } | null {
   if (typeof window === 'undefined') return null
@@ -46,7 +55,9 @@ function getInitialInvite(): { game: GameId; room: string } | null {
   const game: GameId =
     gameParam === 'snakes' || gameParam === 'snakes-and-ladders'
       ? 'snakes-and-ladders'
-      : 'chess'
+      : gameParam === 'uno'
+        ? 'uno'
+        : 'chess'
   return { game, room }
 }
 
@@ -78,9 +89,9 @@ export default function App() {
   const [view, setView] = useState<RouteView>(() => {
     const invite = getInitialInvite()
     if (!invite) return 'hub'
-    return invite.game === 'snakes-and-ladders'
-      ? 'snakes-lobby'
-      : 'chess-online-lobby'
+    if (invite.game === 'snakes-and-ladders') return 'snakes-lobby'
+    if (invite.game === 'uno') return 'uno-lobby'
+    return 'chess-online-lobby'
   })
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted())
   const [visualTheme, setVisualTheme] = useState<VisualTheme>(() => {
@@ -91,16 +102,21 @@ export default function App() {
 
   const [chessConfig, setChessConfig] = useState<ChessConfig>(() => {
     const saved = loadChessConfig()
-    const invite = getInitialInvite()
-    if (invite?.game === 'chess') {
+    if (getInitialInvite()?.game === 'chess') {
       return { ...saved, opponent: 'online' }
     }
     return saved
   })
   const [snakesConfig, setSnakesConfig] = useState<SnakesConfig>(() => {
     const saved = loadSnakesConfig()
-    const invite = getInitialInvite()
-    if (invite?.game === 'snakes-and-ladders') {
+    if (getInitialInvite()?.game === 'snakes-and-ladders') {
+      return { ...saved, opponent: 'online' }
+    }
+    return saved
+  })
+  const [unoConfig, setUnoConfig] = useState<UnoConfig>(() => {
+    const saved = loadUnoConfig()
+    if (getInitialInvite()?.game === 'uno') {
       return { ...saved, opponent: 'online' }
     }
     return saved
@@ -113,6 +129,10 @@ export default function App() {
   const [snakesOnlineSession, setSnakesOnlineSession] = useState<{
     snapshot: SnakesOnlineSnapshot
     handle: SnakesChannelHandle
+  } | null>(null)
+  const [unoOnlineSession, setUnoOnlineSession] = useState<{
+    snapshot: UnoOnlineSnapshot
+    handle: UnoChannelHandle
   } | null>(null)
   const [gameSessionKey, setGameSessionKey] = useState<number>(1)
 
@@ -138,6 +158,10 @@ export default function App() {
       prev?.handle.destroy()
       return null
     })
+    setUnoOnlineSession((prev) => {
+      prev?.handle.destroy()
+      return null
+    })
   }, [])
 
   const handleToggleVisualTheme = useCallback(() => {
@@ -154,17 +178,14 @@ export default function App() {
   }, [visualTheme, chessConfig])
 
   const handleToggleMute = useCallback(() => {
-    const nextMuted = sound.toggleMute()
-    setMuted(nextMuted)
+    setMuted(sound.toggleMute())
   }, [])
 
   const handleSelectGame = useCallback((gameId: GameId) => {
     sound.playSelect()
-    if (gameId === 'chess') {
-      setView('chess-setup')
-    } else if (gameId === 'snakes-and-ladders') {
-      setView('snakes-setup')
-    }
+    if (gameId === 'chess') setView('chess-setup')
+    else if (gameId === 'snakes-and-ladders') setView('snakes-setup')
+    else setView('uno-setup')
   }, [])
 
   const handleChessConfigChange = useCallback((next: ChessConfig) => {
@@ -175,6 +196,11 @@ export default function App() {
   const handleSnakesConfigChange = useCallback((next: SnakesConfig) => {
     setSnakesConfig(next)
     saveSnakesConfig(next)
+  }, [])
+
+  const handleUnoConfigChange = useCallback((next: UnoConfig) => {
+    setUnoConfig(next)
+    saveUnoConfig(next)
   }, [])
 
   const handleStartChess = useCallback(() => {
@@ -202,6 +228,19 @@ export default function App() {
     setGameSessionKey((k) => k + 1)
     setView('snakes-game')
   }, [snakesConfig.opponent, cleanupAllOnlineSessions])
+
+  const handleStartUno = useCallback(() => {
+    cleanupAllOnlineSessions()
+    if (unoConfig.opponent === 'online') {
+      sound.playSelect()
+      setInviteRoomCode(null)
+      setView('uno-lobby')
+      return
+    }
+    sound.playCard()
+    setGameSessionKey((k) => k + 1)
+    setView('uno-game')
+  }, [unoConfig.opponent, cleanupAllOnlineSessions])
 
   const handleChessOnlineReady = useCallback(
     (snapshot: OnlineMatchSnapshot, handle: OnlineChannelHandle) => {
@@ -231,6 +270,20 @@ export default function App() {
     [],
   )
 
+  const handleUnoOnlineReady = useCallback(
+    (snapshot: UnoOnlineSnapshot, handle: UnoChannelHandle) => {
+      clearInviteQueryParams()
+      setInviteRoomCode(null)
+      setUnoOnlineSession((prev) => {
+        if (prev && prev.handle !== handle) prev.handle.destroy()
+        return { snapshot, handle }
+      })
+      setGameSessionKey((k) => k + 1)
+      setView('uno-game')
+    },
+    [],
+  )
+
   const handleLeaveToHub = useCallback(() => {
     clearInviteQueryParams()
     setInviteRoomCode(null)
@@ -255,6 +308,14 @@ export default function App() {
     setView('snakes-setup')
   }, [cleanupAllOnlineSessions])
 
+  const handleLeaveToUnoSetup = useCallback(() => {
+    clearInviteQueryParams()
+    setInviteRoomCode(null)
+    cleanupAllOnlineSessions()
+    sound.playSelect()
+    setView('uno-setup')
+  }, [cleanupAllOnlineSessions])
+
   const handleQuickJoinRoom = useCallback(
     (roomCode: string, game: GameId) => {
       sound.playSelect()
@@ -267,6 +328,13 @@ export default function App() {
           return updated
         })
         setView('snakes-lobby')
+      } else if (game === 'uno') {
+        setUnoConfig((prev) => {
+          const updated: UnoConfig = { ...prev, opponent: 'online' }
+          saveUnoConfig(updated)
+          return updated
+        })
+        setView('uno-lobby')
       } else {
         setChessConfig((prev) => {
           const updated: ChessConfig = { ...prev, opponent: 'online' }
@@ -367,6 +435,52 @@ export default function App() {
         onToggleMute={handleToggleMute}
         onBackToHub={handleLeaveToHub}
         onOpenSettings={handleLeaveToSnakesSetup}
+      />
+    )
+  }
+
+  if (view === 'uno-setup') {
+    return (
+      <UnoSetup
+        config={unoConfig}
+        visualTheme={visualTheme}
+        onToggleVisualTheme={handleToggleVisualTheme}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onChange={handleUnoConfigChange}
+        onBack={handleLeaveToHub}
+        onStart={handleStartUno}
+      />
+    )
+  }
+
+  if (view === 'uno-lobby') {
+    return (
+      <UnoOnlineLobby
+        config={unoConfig}
+        initialRoomCode={inviteRoomCode}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onConfigChange={handleUnoConfigChange}
+        onBack={handleLeaveToUnoSetup}
+        onMatchReady={handleUnoOnlineReady}
+      />
+    )
+  }
+
+  if (view === 'uno-game') {
+    return (
+      <UnoGame
+        key={`uno-${gameSessionKey}`}
+        config={unoConfig}
+        visualTheme={visualTheme}
+        onToggleVisualTheme={handleToggleVisualTheme}
+        onlineMatch={unoOnlineSession?.snapshot ?? null}
+        onlineChannel={unoOnlineSession?.handle ?? null}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onBackToHub={handleLeaveToHub}
+        onOpenSettings={handleLeaveToUnoSetup}
       />
     )
   }

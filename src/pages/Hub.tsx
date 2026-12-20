@@ -138,6 +138,42 @@ function SnakesPreviewArt() {
   )
 }
 
+function UnoPreviewArt() {
+  return (
+    <div className="relative flex h-[168px] items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-[#0C0C10] p-3">
+      <div className="relative flex h-28 w-36 items-center justify-center">
+        {/* Back tilted crimson +4 */}
+        <div
+          dir="ltr"
+          className="absolute left-2 top-3 flex h-22 w-15 -rotate-14 items-center justify-center rounded-xl border border-zinc-700 bg-gradient-to-br from-[#E11D48] to-[#881337] shadow-lg"
+        >
+          <span className="font-mono text-lg font-black text-white">+4</span>
+        </div>
+        {/* Right tilted amber Reverse */}
+        <div
+          dir="ltr"
+          className="absolute right-2 top-4 flex h-22 w-15 rotate-12 items-center justify-center rounded-xl border border-zinc-700 bg-gradient-to-br from-[#F59E0B] to-[#78350F] shadow-lg"
+        >
+          <span className="font-mono text-lg font-black text-white">⇄</span>
+        </div>
+        {/* Center Wild Chaos Card */}
+        <div
+          dir="ltr"
+          className="relative z-10 flex h-24 w-16 items-center justify-center rounded-xl border-2 border-white/85 bg-[#12121B] shadow-2xl"
+        >
+          <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
+            <path d="M24 4L44 24L24 24Z" fill="#E11D48" />
+            <path d="M44 24L24 44L24 24Z" fill="#2563EB" />
+            <path d="M24 44L4 24L24 24Z" fill="#F59E0B" />
+            <path d="M4 24L24 4L24 24Z" fill="#10B981" />
+            <circle cx="24" cy="24" r="6" fill="#12121B" stroke="#FAFAFA" strokeWidth="2" />
+          </svg>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Hub({
   visualTheme,
   onToggleVisualTheme,
@@ -161,7 +197,7 @@ export function Hub({
 
       {/* Minimal Header */}
       <header className="pt-safe relative z-10 border-b border-zinc-800/80 bg-[#09090B]/92">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex w-full max-w-4xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
             <ArenaLogo />
             <h1 className="text-base font-black tracking-tight text-zinc-100">
@@ -205,7 +241,7 @@ export function Hub({
       </header>
 
       {/* Main Launcher */}
-      <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-5 px-4 py-6 sm:py-9">
+      <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-5 px-4 py-6 sm:py-9">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black tracking-tight text-zinc-100 sm:text-xl">
             انتخاب بازی
@@ -216,7 +252,7 @@ export function Hub({
         </div>
 
         {/* Game Cards Grid */}
-        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES_CATALOG.map((game) => {
             const isActive = game.status === 'active'
             return (
@@ -263,8 +299,10 @@ export function Hub({
 
                   {game.id === 'chess' ? (
                     <ChessPreviewArt />
-                  ) : (
+                  ) : game.id === 'snakes-and-ladders' ? (
                     <SnakesPreviewArt />
+                  ) : (
+                    <UnoPreviewArt />
                   )}
 
                   <h3 className="mt-3.5 text-base font-extrabold text-zinc-100">
@@ -342,6 +380,17 @@ export function Hub({
                 }`}
               >
                 مار و پله
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickGame('uno')}
+                className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold transition-colors ${
+                  quickGame === 'uno'
+                    ? 'bg-rose-500 text-white'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                اونو
               </button>
             </div>
           </div>

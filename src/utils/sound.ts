@@ -783,6 +783,188 @@ class SoundEngine {
   playSnakesVictory(): void {
     this.playCheckmate(true)
   }
+
+  /** Crisp UNO card flick when playing a card */
+  playUnoCard(): void {
+    triggerHaptic(10)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.getNoiseBuffer(ctx)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(this.theme === 'anime' ? 2400 : 1800, now)
+    bp.frequency.exponentialRampToValueAtTime(920, now + 0.055)
+    bp.Q.setValueAtTime(2.0, now)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.22, now)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.062)
+    src.connect(bp)
+    bp.connect(g)
+    g.connect(ctx.destination)
+    src.start(now)
+    src.stop(now + 0.07)
+
+    const snap = ctx.createOscillator()
+    const sg = ctx.createGain()
+    snap.type = 'triangle'
+    snap.frequency.setValueAtTime(340, now)
+    snap.frequency.exponentialRampToValueAtTime(140, now + 0.04)
+    sg.gain.setValueAtTime(0.11, now)
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.048)
+    snap.connect(sg)
+    sg.connect(ctx.destination)
+    snap.start(now)
+    snap.stop(now + 0.055)
+  }
+
+  /** Crisp zip sound when drawing card(s) */
+  playUnoDraw(): void {
+    triggerHaptic(8)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.getNoiseBuffer(ctx)
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(950, now)
+    bp.frequency.exponentialRampToValueAtTime(2900, now + 0.08)
+    bp.Q.setValueAtTime(1.8, now)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.16, now + 0.015)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.095)
+    src.connect(bp)
+    bp.connect(g)
+    g.connect(ctx.destination)
+    src.start(now)
+    src.stop(now + 0.1)
+  }
+
+  /** Escalating heavy slam for +2/+4/+6/+10 stacks */
+  playUnoStack(stackAmount = 4): void {
+    triggerHaptic(stackAmount >= 6 ? [30, 20, 50] : [20, 18, 34])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const bass = ctx.createOscillator()
+    const bg = ctx.createGain()
+    bass.type = this.theme === 'anime' ? 'sawtooth' : 'sine'
+    bass.frequency.setValueAtTime(stackAmount >= 6 ? 135 : 165, now)
+    bass.frequency.exponentialRampToValueAtTime(36, now + 0.22)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(this.theme === 'anime' ? 1200 : 650, now)
+    bg.gain.setValueAtTime(0.42, now)
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.26)
+    bass.connect(lp)
+    lp.connect(bg)
+    bg.connect(ctx.destination)
+    bass.start(now)
+    bass.stop(now + 0.28)
+
+    if (this.theme === 'anime') {
+      const shing = ctx.createOscillator()
+      const sg = ctx.createGain()
+      shing.type = 'triangle'
+      shing.frequency.setValueAtTime(1400, now)
+      shing.frequency.exponentialRampToValueAtTime(2800, now + 0.06)
+      shing.frequency.exponentialRampToValueAtTime(1100, now + 0.16)
+      sg.gain.setValueAtTime(0.14, now)
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
+      shing.connect(sg)
+      sg.connect(ctx.destination)
+      shing.start(now)
+      shing.stop(now + 0.2)
+    }
+  }
+
+  /** Reverse / Skip energy swoosh */
+  playUnoReverse(): void {
+    triggerHaptic(14)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(680, now)
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.09)
+    osc.frequency.exponentialRampToValueAtTime(840, now + 0.18)
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.13, now + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2)
+    osc.connect(g)
+    g.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.22)
+  }
+
+  /** Dramatic UNO! shout chime */
+  playUnoShout(): void {
+    triggerHaptic([18, 22, 32])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const notes = this.theme === 'anime' ? [587.33, 880, 1174.66] : [523.25, 659.25, 783.99]
+    notes.forEach((f, i) => {
+      const t = now + i * 0.045
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(f, t)
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.linearRampToValueAtTime(0.16, t + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.34)
+      osc.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.36)
+    })
+  }
+
+  /** Alarm sting for catching a forgetful player */
+  playUnoCatch(): void {
+    triggerHaptic([28, 24, 48])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[880, 622.25, 987.77].forEach((f, i) => {
+      const t = now + i * 0.06
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(f, t)
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(2200, t)
+      g.gain.setValueAtTime(0.1, t)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14)
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.15)
+    })
+  }
+
+  /** Whoosh for 7-0 hand swap or Roulette */
+  playUnoSwap(): void {
+    this.playCard()
+  }
+
+  /** Heavy bass impact for No Mercy 25-card KO elimination */
+  playUnoKo(): void {
+    this.playSnakeBite(true)
+  }
 }
 
 export function triggerHaptic(pattern: number | number[]): void {
