@@ -19,7 +19,7 @@ interface HubProps {
   muted: boolean
   onToggleMute: () => void
   onSelectGame: (gameId: GameId) => void
-  onQuickJoinRoom: (roomCode: string) => void
+  onQuickJoinRoom: (roomCode: string, game: GameId) => void
 }
 
 function ArenaLogo() {
@@ -147,11 +147,12 @@ export function Hub({
   onQuickJoinRoom,
 }: HubProps) {
   const [quickCode, setQuickCode] = useState('')
+  const [quickGame, setQuickGame] = useState<GameId>('chess')
   const isAnime = visualTheme === 'anime'
 
   const handleQuickJoin = () => {
     if (quickCode.length !== 4) return
-    onQuickJoinRoom(quickCode)
+    onQuickJoinRoom(quickCode, quickGame)
   }
 
   return (
@@ -309,13 +310,40 @@ export function Hub({
 
         {/* Quick Join Room Bar */}
         <section className="manga-panel flex flex-col gap-2.5 rounded-2xl border border-zinc-800 bg-[#121216] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-              <Hash className="h-4 w-4" />
-            </span>
-            <span className="text-xs font-extrabold text-zinc-200">
-              ورود سریع با کد اتاق
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                <Hash className="h-4 w-4" />
+              </span>
+              <span className="text-xs font-extrabold text-zinc-200">
+                ورود سریع با کد اتاق
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950/90 p-0.5">
+              <button
+                type="button"
+                onClick={() => setQuickGame('chess')}
+                className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold transition-colors ${
+                  quickGame === 'chess'
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                شطرنج
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickGame('snakes-and-ladders')}
+                className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold transition-colors ${
+                  quickGame === 'snakes-and-ladders'
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                مار و پله
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">

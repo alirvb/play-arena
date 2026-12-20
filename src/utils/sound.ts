@@ -567,6 +567,222 @@ class SoundEngine {
     osc.start(now)
     osc.stop(now + 0.3)
   }
+
+  /** Crisp dice rattle burst for Snakes & Ladders */
+  playDiceRoll(): void {
+    triggerHaptic(16)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const hits = [0, 0.055, 0.115, 0.175, 0.24, 0.31]
+    hits.forEach((offset, i) => {
+      const t = now + offset
+      const src = ctx.createBufferSource()
+      src.buffer = this.getNoiseBuffer(ctx)
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.setValueAtTime(1200 + (i % 3) * 480, t)
+      bp.Q.setValueAtTime(3.2, t)
+      const g = ctx.createGain()
+      const vol = i === hits.length - 1 ? 0.24 : 0.12 + (i % 2) * 0.04
+      g.gain.setValueAtTime(vol, t)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.038)
+      src.connect(bp)
+      bp.connect(g)
+      g.connect(ctx.destination)
+      src.start(t)
+      src.stop(t + 0.045)
+    })
+  }
+
+  /** Pitch-rising hop tick per tile step */
+  playTokenHop(stepIndex = 0): void {
+    triggerHaptic(8)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    const base = this.theme === 'anime' ? 420 : 320
+    const freq = base + Math.min(stepIndex, 6) * 58
+    osc.type = this.theme === 'anime' ? 'triangle' : 'sine'
+    osc.frequency.setValueAtTime(freq, now)
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.28, now + 0.045)
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.11, now + 0.006)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.075)
+    osc.connect(g)
+    g.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.085)
+  }
+
+  /** Ascending harmonic chime when climbing a ladder */
+  playLadderClimb(isMega = false): void {
+    triggerHaptic(isMega ? [15, 25, 15, 25, 35] : [14, 20, 22])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const notes = isMega
+      ? [392, 493.88, 587.33, 783.99, 987.77, 1174.66]
+      : [392, 493.88, 587.33, 783.99]
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.065
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = this.theme === 'anime' ? 'sawtooth' : 'triangle'
+      osc.frequency.setValueAtTime(freq, t)
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.setValueAtTime(this.theme === 'anime' ? 2800 : 2100, t)
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.linearRampToValueAtTime(0.12, t + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24)
+      osc.connect(filter)
+      filter.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.26)
+    })
+  }
+
+  /** Menacing snake hiss + descending bass drop */
+  playSnakeBite(isBoss = false): void {
+    triggerHaptic(isBoss ? [40, 25, 55, 25, 70] : [30, 25, 45])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    // Snake hiss
+    const hiss = ctx.createBufferSource()
+    hiss.buffer = this.getNoiseBuffer(ctx)
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'bandpass'
+    hp.frequency.setValueAtTime(4200, now)
+    hp.frequency.exponentialRampToValueAtTime(1600, now + 0.22)
+    hp.Q.setValueAtTime(2.8, now)
+    const hg = ctx.createGain()
+    hg.gain.setValueAtTime(0.001, now)
+    hg.gain.linearRampToValueAtTime(0.24, now + 0.02)
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.24)
+    hiss.connect(hp)
+    hp.connect(hg)
+    hg.connect(ctx.destination)
+    hiss.start(now)
+    hiss.stop(now + 0.25)
+
+    // Descending venom bass drop
+    const drop = ctx.createOscillator()
+    const dg = ctx.createGain()
+    drop.type = this.theme === 'anime' ? 'sawtooth' : 'triangle'
+    drop.frequency.setValueAtTime(isBoss ? 220 : 180, now + 0.03)
+    drop.frequency.exponentialRampToValueAtTime(44, now + 0.38)
+    const lpf = ctx.createBiquadFilter()
+    lpf.type = 'lowpass'
+    lpf.frequency.setValueAtTime(isBoss ? 1400 : 880, now + 0.03)
+    lpf.frequency.exponentialRampToValueAtTime(160, now + 0.38)
+    dg.gain.setValueAtTime(0.32, now + 0.03)
+    dg.gain.exponentialRampToValueAtTime(0.001, now + 0.42)
+    drop.connect(lpf)
+    lpf.connect(dg)
+    dg.connect(ctx.destination)
+    drop.start(now + 0.03)
+    drop.stop(now + 0.44)
+  }
+
+  /** Shield snake-slay katana clash / parry */
+  playSnakeSlay(): void {
+    this.playCapture()
+  }
+
+  /** Arming an ambush trap */
+  playTrapArm(): void {
+    triggerHaptic(18)
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[340, 510].forEach((f, i) => {
+      const t = now + i * 0.045
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = 'square'
+      osc.frequency.setValueAtTime(f, t)
+      const lpf = ctx.createBiquadFilter()
+      lpf.type = 'lowpass'
+      lpf.frequency.setValueAtTime(1400, t)
+      g.gain.setValueAtTime(0.075, t)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09)
+      osc.connect(lpf)
+      lpf.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.1)
+    })
+  }
+
+  /** Ambush trap snare snap + low punch */
+  playTrapTrigger(): void {
+    triggerHaptic([28, 20, 42])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const punch = ctx.createOscillator()
+    const pg = ctx.createGain()
+    punch.type = 'triangle'
+    punch.frequency.setValueAtTime(150, now)
+    punch.frequency.exponentialRampToValueAtTime(42, now + 0.18)
+    pg.gain.setValueAtTime(0.38, now)
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.21)
+    punch.connect(pg)
+    pg.connect(ctx.destination)
+    punch.start(now)
+    punch.stop(now + 0.22)
+
+    const snap = ctx.createBufferSource()
+    snap.buffer = this.getNoiseBuffer(ctx)
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.setValueAtTime(1900, now)
+    const sg = ctx.createGain()
+    sg.gain.setValueAtTime(0.3, now)
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.065)
+    snap.connect(hp)
+    hp.connect(sg)
+    sg.connect(ctx.destination)
+    snap.start(now)
+    snap.stop(now + 0.08)
+  }
+
+  /** Punchy stomp knockback thud */
+  playStomp(): void {
+    triggerHaptic([22, 16, 36])
+    if (this.muted) return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(145, now)
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.16)
+    g.gain.setValueAtTime(0.45, now)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.19)
+    osc.connect(g)
+    g.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.2)
+  }
+
+  /** Victory fanfare for reaching tile 100 */
+  playSnakesVictory(): void {
+    this.playCheckmate(true)
+  }
 }
 
 export function triggerHaptic(pattern: number | number[]): void {

@@ -24,9 +24,9 @@ export const GAMES_CATALOG: readonly GameCatalogEntry[] = [
     id: 'snakes-and-ladders',
     title: 'مار و پله تاکتیکی',
     subtitle: 'Snakes & Ladders',
-    status: 'coming-soon',
-    badge: 'به‌زودی',
-    tags: ['در حال توسعه'],
+    status: 'active',
+    badge: 'فعال',
+    tags: ['آنلاین ۲ تا ۴ نفره • هوش مصنوعی • محلی', 'کلاسیک • تاکتیکی'],
     accent: 'amber',
   },
 ] as const

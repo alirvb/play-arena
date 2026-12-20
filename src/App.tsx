@@ -10,6 +10,15 @@ import { OnlineLobby } from './games/chess/OnlineLobby'
 import type { ChessConfig } from './games/chess/types'
 import { loadChessConfig, saveChessConfig } from './games/chess/utils'
 import type { GameId } from './games/registry'
+import type {
+  SnakesChannelHandle,
+  SnakesOnlineSnapshot,
+} from './games/snakes/online'
+import { loadSnakesConfig, saveSnakesConfig } from './games/snakes/rules'
+import { SnakesGame } from './games/snakes/SnakesGame'
+import { SnakesOnlineLobby } from './games/snakes/SnakesOnlineLobby'
+import { SnakesSetup } from './games/snakes/SnakesSetup'
+import type { SnakesConfig } from './games/snakes/types'
 import { Hub } from './pages/Hub'
 import { sound } from './utils/sound'
 import {
@@ -19,20 +28,41 @@ import {
   type VisualTheme,
 } from './utils/theme'
 
-type RouteView = 'hub' | 'chess-setup' | 'chess-online-lobby' | 'chess-game'
+type RouteView =
+  | 'hub'
+  | 'chess-setup'
+  | 'chess-online-lobby'
+  | 'chess-game'
+  | 'snakes-setup'
+  | 'snakes-lobby'
+  | 'snakes-game'
 
-function getInitialRoomParam(): string | null {
+function getInitialInvite(): { game: GameId; room: string } | null {
   if (typeof window === 'undefined') return null
   const params = new URLSearchParams(window.location.search)
   const room = params.get('room')?.trim() ?? ''
-  return isValidRoomCode(room) ? room : null
+  if (!isValidRoomCode(room)) return null
+  const gameParam = params.get('game')?.trim().toLowerCase()
+  const game: GameId =
+    gameParam === 'snakes' || gameParam === 'snakes-and-ladders'
+      ? 'snakes-and-ladders'
+      : 'chess'
+  return { game, room }
 }
 
-function clearRoomQueryParam(): void {
+function clearInviteQueryParams(): void {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
+  let changed = false
   if (url.searchParams.has('room')) {
     url.searchParams.delete('room')
+    changed = true
+  }
+  if (url.searchParams.has('game')) {
+    url.searchParams.delete('game')
+    changed = true
+  }
+  if (changed) {
     window.history.replaceState(
       {},
       '',
@@ -42,28 +72,47 @@ function clearRoomQueryParam(): void {
 }
 
 export default function App() {
-  const [inviteRoomCode, setInviteRoomCode] = useState<string | null>(() =>
-    getInitialRoomParam(),
+  const [inviteRoomCode, setInviteRoomCode] = useState<string | null>(
+    () => getInitialInvite()?.room ?? null,
   )
-  const [view, setView] = useState<RouteView>(() =>
-    getInitialRoomParam() ? 'chess-online-lobby' : 'hub',
-  )
+  const [view, setView] = useState<RouteView>(() => {
+    const invite = getInitialInvite()
+    if (!invite) return 'hub'
+    return invite.game === 'snakes-and-ladders'
+      ? 'snakes-lobby'
+      : 'chess-online-lobby'
+  })
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted())
   const [visualTheme, setVisualTheme] = useState<VisualTheme>(() => {
     const initial = loadVisualTheme()
     applyVisualTheme(initial)
     return initial
   })
+
   const [chessConfig, setChessConfig] = useState<ChessConfig>(() => {
     const saved = loadChessConfig()
-    if (getInitialRoomParam()) {
+    const invite = getInitialInvite()
+    if (invite?.game === 'chess') {
       return { ...saved, opponent: 'online' }
     }
     return saved
   })
-  const [onlineSession, setOnlineSession] = useState<{
+  const [snakesConfig, setSnakesConfig] = useState<SnakesConfig>(() => {
+    const saved = loadSnakesConfig()
+    const invite = getInitialInvite()
+    if (invite?.game === 'snakes-and-ladders') {
+      return { ...saved, opponent: 'online' }
+    }
+    return saved
+  })
+
+  const [chessOnlineSession, setChessOnlineSession] = useState<{
     snapshot: OnlineMatchSnapshot
     handle: OnlineChannelHandle
+  } | null>(null)
+  const [snakesOnlineSession, setSnakesOnlineSession] = useState<{
+    snapshot: SnakesOnlineSnapshot
+    handle: SnakesChannelHandle
   } | null>(null)
   const [gameSessionKey, setGameSessionKey] = useState<number>(1)
 
@@ -79,6 +128,17 @@ export default function App() {
   useEffect(() => {
     applyVisualTheme(visualTheme)
   }, [visualTheme])
+
+  const cleanupAllOnlineSessions = useCallback(() => {
+    setChessOnlineSession((prev) => {
+      prev?.handle.destroy()
+      return null
+    })
+    setSnakesOnlineSession((prev) => {
+      prev?.handle.destroy()
+      return null
+    })
+  }, [])
 
   const handleToggleVisualTheme = useCallback(() => {
     const next: VisualTheme = visualTheme === 'tactical' ? 'anime' : 'tactical'
@@ -99,45 +159,56 @@ export default function App() {
   }, [])
 
   const handleSelectGame = useCallback((gameId: GameId) => {
+    sound.playSelect()
     if (gameId === 'chess') {
-      sound.playSelect()
       setView('chess-setup')
+    } else if (gameId === 'snakes-and-ladders') {
+      setView('snakes-setup')
     }
   }, [])
 
-  const handleConfigChange = useCallback((next: ChessConfig) => {
+  const handleChessConfigChange = useCallback((next: ChessConfig) => {
     setChessConfig(next)
     saveChessConfig(next)
   }, [])
 
+  const handleSnakesConfigChange = useCallback((next: SnakesConfig) => {
+    setSnakesConfig(next)
+    saveSnakesConfig(next)
+  }, [])
+
   const handleStartChess = useCallback(() => {
+    cleanupAllOnlineSessions()
     if (chessConfig.opponent === 'online') {
       sound.playSelect()
-      setOnlineSession((prev) => {
-        prev?.handle.destroy()
-        return null
-      })
       setInviteRoomCode(null)
       setView('chess-online-lobby')
       return
     }
     sound.playCard()
-    setOnlineSession((prev) => {
-      prev?.handle.destroy()
-      return null
-    })
     setGameSessionKey((k) => k + 1)
     setView('chess-game')
-  }, [chessConfig.opponent])
+  }, [chessConfig.opponent, cleanupAllOnlineSessions])
 
-  const handleOnlineMatchReady = useCallback(
-    (snapshot: OnlineMatchSnapshot, handle: OnlineChannelHandle) => {
-      clearRoomQueryParam()
+  const handleStartSnakes = useCallback(() => {
+    cleanupAllOnlineSessions()
+    if (snakesConfig.opponent === 'online') {
+      sound.playSelect()
       setInviteRoomCode(null)
-      setOnlineSession((prev) => {
-        if (prev && prev.handle !== handle) {
-          prev.handle.destroy()
-        }
+      setView('snakes-lobby')
+      return
+    }
+    sound.playCard()
+    setGameSessionKey((k) => k + 1)
+    setView('snakes-game')
+  }, [snakesConfig.opponent, cleanupAllOnlineSessions])
+
+  const handleChessOnlineReady = useCallback(
+    (snapshot: OnlineMatchSnapshot, handle: OnlineChannelHandle) => {
+      clearInviteQueryParams()
+      setInviteRoomCode(null)
+      setChessOnlineSession((prev) => {
+        if (prev && prev.handle !== handle) prev.handle.destroy()
         return { snapshot, handle }
       })
       setGameSessionKey((k) => k + 1)
@@ -146,42 +217,67 @@ export default function App() {
     [],
   )
 
+  const handleSnakesOnlineReady = useCallback(
+    (snapshot: SnakesOnlineSnapshot, handle: SnakesChannelHandle) => {
+      clearInviteQueryParams()
+      setInviteRoomCode(null)
+      setSnakesOnlineSession((prev) => {
+        if (prev && prev.handle !== handle) prev.handle.destroy()
+        return { snapshot, handle }
+      })
+      setGameSessionKey((k) => k + 1)
+      setView('snakes-game')
+    },
+    [],
+  )
+
   const handleLeaveToHub = useCallback(() => {
-    clearRoomQueryParam()
+    clearInviteQueryParams()
     setInviteRoomCode(null)
-    setOnlineSession((prev) => {
-      prev?.handle.destroy()
-      return null
-    })
+    cleanupAllOnlineSessions()
     sound.playSelect()
     setView('hub')
-  }, [])
+  }, [cleanupAllOnlineSessions])
 
-  const handleLeaveToSetup = useCallback(() => {
-    clearRoomQueryParam()
+  const handleLeaveToChessSetup = useCallback(() => {
+    clearInviteQueryParams()
     setInviteRoomCode(null)
-    setOnlineSession((prev) => {
-      prev?.handle.destroy()
-      return null
-    })
+    cleanupAllOnlineSessions()
     sound.playSelect()
     setView('chess-setup')
-  }, [])
+  }, [cleanupAllOnlineSessions])
 
-  const handleQuickJoinRoom = useCallback((roomCode: string) => {
+  const handleLeaveToSnakesSetup = useCallback(() => {
+    clearInviteQueryParams()
+    setInviteRoomCode(null)
+    cleanupAllOnlineSessions()
     sound.playSelect()
-    setOnlineSession((prev) => {
-      prev?.handle.destroy()
-      return null
-    })
-    setChessConfig((prev) => {
-      const updated: ChessConfig = { ...prev, opponent: 'online' }
-      saveChessConfig(updated)
-      return updated
-    })
-    setInviteRoomCode(roomCode)
-    setView('chess-online-lobby')
-  }, [])
+    setView('snakes-setup')
+  }, [cleanupAllOnlineSessions])
+
+  const handleQuickJoinRoom = useCallback(
+    (roomCode: string, game: GameId) => {
+      sound.playSelect()
+      cleanupAllOnlineSessions()
+      setInviteRoomCode(roomCode)
+      if (game === 'snakes-and-ladders') {
+        setSnakesConfig((prev) => {
+          const updated: SnakesConfig = { ...prev, opponent: 'online' }
+          saveSnakesConfig(updated)
+          return updated
+        })
+        setView('snakes-lobby')
+      } else {
+        setChessConfig((prev) => {
+          const updated: ChessConfig = { ...prev, opponent: 'online' }
+          saveChessConfig(updated)
+          return updated
+        })
+        setView('chess-online-lobby')
+      }
+    },
+    [cleanupAllOnlineSessions],
+  )
 
   if (view === 'chess-setup') {
     return (
@@ -191,7 +287,7 @@ export default function App() {
         onToggleVisualTheme={handleToggleVisualTheme}
         muted={muted}
         onToggleMute={handleToggleMute}
-        onChange={handleConfigChange}
+        onChange={handleChessConfigChange}
         onBack={handleLeaveToHub}
         onStart={handleStartChess}
       />
@@ -205,9 +301,9 @@ export default function App() {
         initialRoomCode={inviteRoomCode}
         muted={muted}
         onToggleMute={handleToggleMute}
-        onConfigChange={handleConfigChange}
-        onBack={handleLeaveToSetup}
-        onMatchReady={handleOnlineMatchReady}
+        onConfigChange={handleChessConfigChange}
+        onBack={handleLeaveToChessSetup}
+        onMatchReady={handleChessOnlineReady}
       />
     )
   }
@@ -215,16 +311,62 @@ export default function App() {
   if (view === 'chess-game') {
     return (
       <ChessGame
-        key={gameSessionKey}
+        key={`chess-${gameSessionKey}`}
         config={chessConfig}
         visualTheme={visualTheme}
         onToggleVisualTheme={handleToggleVisualTheme}
-        onlineMatch={onlineSession?.snapshot ?? null}
-        onlineChannel={onlineSession?.handle ?? null}
+        onlineMatch={chessOnlineSession?.snapshot ?? null}
+        onlineChannel={chessOnlineSession?.handle ?? null}
         muted={muted}
         onToggleMute={handleToggleMute}
         onBackToHub={handleLeaveToHub}
-        onOpenSettings={handleLeaveToSetup}
+        onOpenSettings={handleLeaveToChessSetup}
+      />
+    )
+  }
+
+  if (view === 'snakes-setup') {
+    return (
+      <SnakesSetup
+        config={snakesConfig}
+        visualTheme={visualTheme}
+        onToggleVisualTheme={handleToggleVisualTheme}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onChange={handleSnakesConfigChange}
+        onBack={handleLeaveToHub}
+        onStart={handleStartSnakes}
+      />
+    )
+  }
+
+  if (view === 'snakes-lobby') {
+    return (
+      <SnakesOnlineLobby
+        config={snakesConfig}
+        initialRoomCode={inviteRoomCode}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onConfigChange={handleSnakesConfigChange}
+        onBack={handleLeaveToSnakesSetup}
+        onMatchReady={handleSnakesOnlineReady}
+      />
+    )
+  }
+
+  if (view === 'snakes-game') {
+    return (
+      <SnakesGame
+        key={`snakes-${gameSessionKey}`}
+        config={snakesConfig}
+        visualTheme={visualTheme}
+        onToggleVisualTheme={handleToggleVisualTheme}
+        onlineMatch={snakesOnlineSession?.snapshot ?? null}
+        onlineChannel={snakesOnlineSession?.handle ?? null}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onBackToHub={handleLeaveToHub}
+        onOpenSettings={handleLeaveToSnakesSetup}
       />
     )
   }
